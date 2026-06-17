@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="neon" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00f2fe" />
+      <stop offset="100%" stop-color="#8a2be2" />
+    </linearGradient>
+    
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="12" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <circle cx="256" cy="256" r="240" fill="#030014" stroke="url(#neon)" stroke-width="8" />
+
+  <circle cx="256" cy="256" r="180" fill="none" stroke="url(#neon)" stroke-width="12" stroke-dasharray="40 20 10 20" filter="url(#glow)" opacity="0.8" />
+
+  <rect x="206" y="140" width="100" height="160" rx="50" fill="url(#neon)" filter="url(#glow)"/>
+  
+  <path d="M 146 250 v 30 c 0 60 50 110 110 110 c 60 0 110 -50 110 -110 v -30" fill="none" stroke="url(#neon)" stroke-width="24" stroke-linecap="round" filter="url(#glow)"/>
+  
+  <line x1="256" y1="390" x2="256" y2="450" stroke="url(#neon)" stroke-width="24" stroke-linecap="round" filter="url(#glow)"/>
+  <line x1="190" y1="450" x2="322" y2="450" stroke="url(#neon)" stroke-width="24" stroke-linecap="round" filter="url(#glow)"/>
+</svg>

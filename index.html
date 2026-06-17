@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Letztendlich-Tracker</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700;900&display=swap" rel="stylesheet">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg: #030014;
+            --glass: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --neon-cyan: #00f2fe;
+            --neon-purple: #8a2be2;
+            --text-main: #ffffff;
+            --text-muted: #8b949e;
+        }
+
+        /* Verstecke den Standard-Mauszeiger (nur auf Geräten mit echter Maus) */
+        @media (pointer: fine) {
+            * { cursor: none !important; }
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Poppins', sans-serif; background-color: var(--bg); color: var(--text-main);
+            min-height: 100vh; display: flex; justify-content: center; align-items: center;
+            overflow: hidden; position: relative;
+        }
+
+        /* --- Der neue Custom Cursor --- */
+        #cursor-dot, #cursor-outline {
+            position: fixed; top: 0; left: 0; transform: translate(-50%, -50%);
+            border-radius: 50%; z-index: 9999; pointer-events: none;
+        }
+        #cursor-dot {
+            width: 6px; height: 6px; background-color: var(--neon-cyan);
+            box-shadow: 0 0 10px var(--neon-cyan);
+        }
+        #cursor-outline {
+            width: 36px; height: 36px; border: 1px solid var(--neon-purple);
+            box-shadow: 0 0 15px rgba(138, 43, 226, 0.3); z-index: 9998;
+            transition: width 0.2s, height 0.2s, background-color 0.2s, border-color 0.2s;
+        }
+        /* Hover-Effekt für den Cursor */
+        #cursor-outline.hover-state {
+            width: 55px; height: 55px; background-color: rgba(0, 242, 254, 0.1); border-color: var(--neon-cyan);
+        }
+        
+        /* Deaktiviere den Custom Cursor auf Touch-Geräten (Handys) */
+        @media (pointer: coarse) {
+            #cursor-dot, #cursor-outline { display: none !important; }
+        }
+
+        /* --- Design-Elemente (wie vorher) --- */
+        .orb {
+            position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.5;
+            animation: float 10s infinite alternate ease-in-out; z-index: 0;
+        }
+        .orb-1 { width: 400px; height: 400px; background: var(--neon-purple); top: -100px; left: 10%; animation-delay: 0s; }
+        .orb-2 { width: 300px; height: 300px; background: var(--neon-cyan); bottom: -50px; right: 10%; animation-delay: -5s; }
+
+        @keyframes float {
+            0% { transform: translateY(0) scale(1); } 100% { transform: translateY(50px) scale(1.2); }
+        }
+
+        .stats-btn {
+            position: absolute; top: 30px; right: 30px; width: 55px; height: 55px;
+            border-radius: 50%; background: var(--glass); border: 1px solid var(--glass-border);
+            backdrop-filter: blur(12px); color: var(--neon-cyan); font-size: 1.5rem;
+            display: flex; justify-content: center; align-items: center; z-index: 50; transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+        .stats-btn:hover { border-color: var(--neon-cyan); box-shadow: 0 0 20px rgba(0, 242, 254, 0.4); transform: scale(1.05); }
+
+        .glass-panel {
+            position: relative; z-index: 10; width: 100%; max-width: 480px;
+            background: var(--glass); backdrop-filter: blur(24px); border: 1px solid var(--glass-border);
+            border-radius: 32px; padding: 40px; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            display: flex; flex-direction: column; align-items: center;
+        }
+
+        .header { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+        .mic-status {
+            width: 12px; height: 12px; background: #ff3366; border-radius: 50%;
+            box-shadow: 0 0 10px #ff3366; transition: all 0.3s ease;
+        }
+        .mic-status.listening { animation: pulse-mic 1.5s infinite; }
+        @keyframes pulse-mic {
+            0% { box-shadow: 0 0 0 0 rgba(255, 51, 102, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(255, 51, 102, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 51, 102, 0); }
+        }
+
+        h1 { font-size: 1.2rem; font-weight: 500; letter-spacing: 2px; text-transform: uppercase; color: var(--text-muted); }
+
+        #counter {
+            font-size: 8rem; font-weight: 900; line-height: 1; margin: 20px 0;
+            background: linear-gradient(135deg, var(--neon-cyan) 0%, var(--neon-purple) 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 20px rgba(0, 242, 254, 0.4));
+            transition: transform 0.1s cubic-bezier(0.175, 0.885, 0.32, 1.275), filter 0.3s;
+        }
+        .count-anim { transform: scale(1.3); filter: drop-shadow(0 0 40px rgba(0, 242, 254, 0.8)) !important; }
+
+        .controls { display: flex; gap: 15px; width: 100%; margin-bottom: 30px; }
+        button {
+            flex: 1; padding: 16px; border: none; border-radius: 16px; font-size: 1rem; font-weight: 700;
+            font-family: inherit; transition: all 0.3s ease; position: relative; overflow: hidden;
+        }
+        button::before {
+            content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent); transition: all 0.5s ease;
+        }
+        button:hover::before { left: 100%; }
+        button:active { transform: scale(0.95); }
+
+        #startBtn {
+            background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05)); color: white;
+            border: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(10px);
+        }
+        #startBtn:not(:disabled):hover { border-color: var(--neon-cyan); box-shadow: 0 0 20px rgba(0, 242, 254, 0.2); }
+        #stopBtn { background: rgba(255, 51, 102, 0.1); color: #ff3366; border: 1px solid rgba(255, 51, 102, 0.3); }
+        #stopBtn:not(:disabled):hover { background: rgba(255, 51, 102, 0.2); box-shadow: 0 0 20px rgba(255, 51, 102, 0.2); }
+        button:disabled { opacity: 0.3; transform: none; }
+
+        #log {
+            width: 100%; height: 220px; overflow-y: auto; padding-right: 10px; display: flex; flex-direction: column; gap: 10px;
+        }
+        #log::-webkit-scrollbar { width: 6px; }
+        #log::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 10px; }
+        #log::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
+
+        .log-entry {
+            background: rgba(0, 0, 0, 0.3); border-left: 3px solid var(--neon-cyan); padding: 15px; border-radius: 8px;
+            font-size: 0.9rem; color: #e2e8f0; display: flex; justify-content: space-between; align-items: center;
+            animation: slideIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards; opacity: 0; transform: translateX(-20px);
+        }
+        .log-word { font-weight: 700; color: var(--neon-cyan); }
+        .log-time { font-family: monospace; color: var(--text-muted); font-size: 0.85rem; }
+
+        @keyframes slideIn { to { opacity: 1; transform: translateX(0); } }
+
+        /* Modal Overlay */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(3, 0, 20, 0.8);
+            backdrop-filter: blur(15px); z-index: 1000; display: flex; justify-content: center; align-items: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+        }
+        .modal-overlay.active { opacity: 1; pointer-events: all; }
+        .modal-content {
+            width: 90%; max-width: 750px; background: var(--glass); border: 1px solid var(--glass-border);
+            border-radius: 24px; padding: 40px; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.8);
+            transform: scale(0.9); transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); position: relative;
+        }
+        .modal-overlay.active .modal-content { transform: scale(1); }
+
+        .close-btn {
+            position: absolute; top: 20px; right: 25px; color: var(--text-muted); font-size: 2rem;
+            transition: color 0.3s; line-height: 1; padding: 10px;
+        }
+        .close-btn:hover { color: #ff3366; }
+
+        .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+        .time-nav-btn {
+            background: rgba(255, 255, 255, 0.05); border: 1px solid var(--glass-border); color: var(--text-main);
+            width: 40px; height: 40px; border-radius: 50%; display: flex; justify-content: center; align-items: center;
+            transition: all 0.2s; flex: none; padding: 0;
+        }
+        .time-nav-btn:hover:not(:disabled) {
+            background: rgba(0, 242, 254, 0.2); border-color: var(--neon-cyan); box-shadow: 0 0 15px rgba(0, 242, 254, 0.3);
+        }
+        .time-nav-btn:disabled { opacity: 0.2; transform: none; }
+        
+        .time-window-label {
+            font-size: 1.1rem; font-weight: 700; color: var(--neon-cyan); letter-spacing: 1px;
+            text-shadow: 0 0 10px rgba(0, 242, 254, 0.3);
+        }
+        .chart-container { position: relative; height: 320px; width: 100%; }
+
+    </style>
+</head>
+<body>
+
+    <div id="cursor-dot"></div>
+    <div id="cursor-outline"></div>
+
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+
+    <button class="stats-btn interactive" id="openStatsBtn" title="Statistik öffnen">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+        </svg>
+    </button>
+
+    <div class="glass-panel">
+        <div class="header">
+            <div class="mic-status" id="micStatus"></div>
+            <h1>Letztendlich-Tracker</h1>
+        </div>
+        
+        <div id="counter">0</div>
+        
+        <div class="controls">
+            <button id="startBtn" class="interactive">INITIALISIEREN</button>
+            <button id="stopBtn" class="interactive" disabled>TRENNEN</button>
+        </div>
+
+        <div id="log"></div>
+    </div>
+
+    <div class="modal-overlay" id="statsModal">
+        <div class="modal-content">
+            <span class="close-btn interactive" id="closeStatsBtn">&times;</span>
+            
+            <div class="chart-header">
+                <button class="time-nav-btn interactive" id="prevTimeBtn" title="1 Stunde zurück">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <div class="time-window-label" id="timeWindowLabel">Lade Daten...</div>
+                <button class="time-nav-btn interactive" id="nextTimeBtn" title="1 Stunde vor" disabled>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </button>
+            </div>
+
+            <div class="chart-container">
+                <canvas id="frequencyChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Custom Cursor Logik ---
+        const cursorDot = document.getElementById("cursor-dot");
+        const cursorOutline = document.getElementById("cursor-outline");
+
+        window.addEventListener("mousemove", (e) => {
+            const posX = e.clientX;
+            const posY = e.clientY;
+            
+            // Punkt folgt sofort
+            cursorDot.style.left = `${posX}px`;
+            cursorDot.style.top = `${posY}px`;
+            
+            // Ring folgt mit leichter, smoother Verzögerung
+            cursorOutline.animate({
+                left: `${posX}px`,
+                top: `${posY}px`
+            }, { duration: 400, fill: "forwards" });
+        });
+
+        // Hover-Effekt für alle interaktiven Elemente (Klasse 'interactive')
+        document.querySelectorAll('.interactive').forEach(el => {
+            el.addEventListener('mouseenter', () => cursorOutline.classList.add('hover-state'));
+            el.addEventListener('mouseleave', () => cursorOutline.classList.remove('hover-state'));
+        });
+
+
+        // --- Tracker Logik ---
+        let count = 0;
+        let isRunning = false;
+        let timestamps = [];
+        let currentOffsetHours = 0;
+
+        const counter = document.getElementById("counter");
+        const log = document.getElementById("log");
+        const startBtn = document.getElementById("startBtn");
+        const stopBtn = document.getElementById("stopBtn");
+        const micStatus = document.getElementById("micStatus");
+        
+        const statsModal = document.getElementById("statsModal");
+        const openStatsBtn = document.getElementById("openStatsBtn");
+        const closeStatsBtn = document.getElementById("closeStatsBtn");
+        const prevTimeBtn = document.getElementById("prevTimeBtn");
+        const nextTimeBtn = document.getElementById("nextTimeBtn");
+        const timeWindowLabel = document.getElementById("timeWindowLabel");
+
+        let chartInstance = null;
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        
+        if (!SpeechRecognition) {
+            log.innerHTML = "<div class='log-entry' style='border-color: red;'>⚠️ Browser nicht unterstützt. Bitte Chrome nutzen.</div>";
+        } else {
+            const recognition = new SpeechRecognition();
+            recognition.lang = "de-DE";
+            recognition.continuous = true;
+
+            recognition.onresult = (event) => {
+                const result = event.results[event.results.length - 1];
+                if (result.isFinal) {
+                    const transcript = result[0].transcript.toLowerCase();
+                    const matches = transcript.match(/\bletztendlich\b/g);
+
+                    if (matches) {
+                        matches.forEach(() => {
+                            count++;
+                            const now = new Date();
+                            timestamps.push(now);
+                            
+                            counter.textContent = count;
+                            counter.classList.add('count-anim');
+                            setTimeout(() => counter.classList.remove('count-anim'), 150);
+
+                            const entry = document.createElement("div");
+                            entry.className = "log-entry";
+                            const timeStr = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                            entry.innerHTML = `<span class="log-word">Letztendlich</span> <span class="log-time">${timeStr}</span>`;
+                            log.prepend(entry);
+                            
+                            if (statsModal.classList.contains('active')) updateChart();
+                        });
+                    }
+                }
+            };
+
+            startBtn.onclick = () => {
+                recognition.start(); isRunning = true; startBtn.disabled = true; stopBtn.disabled = false;
+                micStatus.classList.add('listening'); startBtn.textContent = "ABHÖREN...";
+            };
+
+            stopBtn.onclick = () => {
+                recognition.stop(); isRunning = false; startBtn.disabled = false; stopBtn.disabled = true;
+                micStatus.classList.remove('listening'); startBtn.textContent = "INITIALISIEREN";
+            };
+
+            recognition.onend = () => { if (isRunning) recognition.start(); else micStatus.classList.remove('listening'); };
+        }
+
+        // --- Chart Logik ---
+        function initChart() {
+            const ctx = document.getElementById('frequencyChart').getContext('2d');
+            let gradient = ctx.createLinearGradient(0, 0, 0, 300);
+            gradient.addColorStop(0, 'rgba(0, 242, 254, 0.5)');
+            gradient.addColorStop(1, 'rgba(0, 242, 254, 0.0)');
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: { labels: [], datasets: [{
+                    label: 'Treffer', data: [], borderColor: '#00f2fe', backgroundColor: gradient,
+                    borderWidth: 3, pointBackgroundColor: '#8a2be2', pointBorderColor: '#fff',
+                    pointRadius: 5, pointHoverRadius: 8, fill: true, tension: 0.4
+                }]},
+                options: {
+                    responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { color: '#8b949e', stepSize: 1, precision: 0 }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                        x: { ticks: { color: '#8b949e' }, grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function updateChart() {
+            const now = new Date();
+            const referenceTime = new Date(now.getTime() - (currentOffsetHours * 60 * 60 * 1000));
+            const windowStartTime = new Date(referenceTime.getTime() - 60 * 60 * 1000);
+
+            const timeOptions = { hour: '2-digit', minute: '2-digit' };
+            const startStr = windowStartTime.toLocaleTimeString('de-DE', timeOptions);
+            const endStr = referenceTime.toLocaleTimeString('de-DE', timeOptions);
+            timeWindowLabel.textContent = `${startStr} - ${endStr} Uhr`;
+
+            const labels = [];
+            const dataCounts = new Array(12).fill(0);
+
+            for (let i = 11; i >= 0; i--) {
+                let binTime = new Date(referenceTime.getTime() - i * 5 * 60000);
+                labels.push(binTime.getHours().toString().padStart(2, '0') + ':' + binTime.getMinutes().toString().padStart(2, '0'));
+            }
+
+            timestamps.forEach(t => {
+                if (t > windowStartTime && t <= referenceTime) {
+                    let diffMin = (referenceTime - t) / 60000;
+                    let binIndex = 11 - Math.floor(diffMin / 5);
+                    if (binIndex >= 0 && binIndex < 12) {
+                        dataCounts[binIndex]++;
+                    }
+                }
+            });
+
+            chartInstance.data.labels = labels;
+            chartInstance.data.datasets[0].data = dataCounts;
+            chartInstance.update();
+
+            nextTimeBtn.disabled = (currentOffsetHours === 0);
+        }
+
+        prevTimeBtn.onclick = () => { currentOffsetHours++; updateChart(); };
+        nextTimeBtn.onclick = () => { if (currentOffsetHours > 0) { currentOffsetHours--; updateChart(); } };
+
+        openStatsBtn.onclick = () => {
+            if (!chartInstance) initChart();
+            currentOffsetHours = 0; 
+            updateChart();
+            statsModal.classList.add('active');
+        };
+
+        closeStatsBtn.onclick = () => statsModal.classList.remove('active');
+        window.onclick = (event) => { if (event.target == statsModal) statsModal.classList.remove('active'); };
+
+    </script>
+</body>
+</html>
